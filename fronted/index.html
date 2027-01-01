@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PLC Web Monitor - Controlo de Motor</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 16px; display: flex; justify-content: center; }
+    .card { background: #1e293b; border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h1 { font-size: 1.3rem; margin-bottom: 12px; text-align: center; }
+    .conn { text-align: center; font-size: 0.85rem; margin-bottom: 16px; color: #94a3b8; }
+    .status-badge { text-align: center; padding: 12px; border-radius: 10px; font-weight: bold; margin-bottom: 16px; background: #334155; }
+    .status-badge.ligado { background: #16a34a; color: #fff; }
+    .status-badge.falha { background: #dc2626; color: #fff; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .metric { background: #0f172a; padding: 14px; border-radius: 10px; text-align: center; }
+    .metric span { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
+    .metric strong { font-size: 1.4rem; }
+    .slider-box { margin-bottom: 20px; }
+    .slider-box label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 8px; }
+    input[type="range"] { width: 100%; height: 8px; accent-color: #38bdf8; }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { padding: 14px; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; color: #fff; cursor: pointer; }
+    button:active { transform: scale(0.98); }
+    .btn-ligar { background: #16a34a; }
+    .btn-desligar { background: #dc2626; }
+    .btn-reset { background: #d97706; grid-column: span 2; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div id="app" class="card">
+    <h1>Controlo do Motor (S7-1200)</h1>
+    <div class="conn">
+      PLC: <strong :style="{ color: connected ? '#4ade80' : '#f87171' }">
+        {{ connected ? 'Conectado' : 'Desconectado' }}
+      </strong>
+    </div>
+
+    <div class="status-badge" :class="{ ligado: state.motorLigado && !state.falhaVfd, falha: state.falhaVfd }">
+      {{ state.falhaVfd ? 'FALHA NO VARIADOR' : state.motorLigado ? 'EM OPERAÇÃO' : 'PARADO' }}
+    </div>
+
+    <div class="grid">
+      <div class="metric">
+        <span>Frequência Atual</span>
+        <strong>{{ Number(state.freqAtual || 0).toFixed(1) }} Hz</strong>
+      </div>
+      <div class="metric">
+        <span>Corrente</span>
+        <strong>{{ Number(state.corrente || 0).toFixed(2) }} A</strong>
+      </div>
+    </div>
+
+    <div class="slider-box">
+      <label>
+        <span>Referência de Velocidade</span>
+        <strong>{{ refVelocidade }} Hz</strong>
+      </label>
+      <input
+        type="range"
+        min="0"
+        max="50"
+        step="0.5"
+        v-model.number="refVelocidade"
+        @change="enviarComando('refFreq', refVelocidade)"
+      />
+    </div>
+
+    <div class="btns">
+      <button class="btn-ligar" @click="enviarComando('cmdLigar', true)">LIGAR</button>
+      <button class="btn-desligar" @click="enviarComando('cmdDesligar', true)">PARAR</button>
+      <button class="btn-reset" v-if="state.falhaVfd" @click="enviarComando('cmdReset', true)">
+        RESET FALHA
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const socket = io();
+        const connected = ref(false);
+        const refVelocidade = ref(30);
+        const state = ref({
+          motorLigado: false,
+          falhaVfd: false,
+          freqAtual: 0,
+          corrente: 0
+        });
+
+        onMounted(() => {
+          socket.on('plc-data', (payload) => {
+            connected.value = payload.connected;
+            if (payload.data) {
+              state.value = payload.data;
+            }
+          });
+
+          socket.on('plc-error', (msg) => {
+            alert('Erro no PLC: ' + msg);
+          });
+        });
+
+        const enviarComando = (tag, value) => {
+          socket.emit('comando-motor', { tag, value });
+        };
+
+        return { connected, state, refVelocidade, enviarComando };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
