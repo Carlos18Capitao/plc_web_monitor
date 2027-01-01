@@ -15,10 +15,15 @@
     .status-badge { text-align: center; padding: 12px; border-radius: 10px; font-weight: bold; margin-bottom: 16px; background: #334155; }
     .status-badge.ligado { background: #16a34a; color: #fff; }
     .status-badge.falha { background: #dc2626; color: #fff; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
     .metric { background: #0f172a; padding: 14px; border-radius: 10px; text-align: center; }
     .metric span { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
-    .metric strong { font-size: 1.4rem; }
+    .metric strong { font-size: 1.3rem; }
+    .dir-box { margin-bottom: 18px; }
+    .dir-box label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 8px; text-align: center; }
+    .dir-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-dir { background: #334155; color: #cbd5e1; padding: 10px; border: 2px solid transparent; border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    .btn-dir.ativo { background: #0284c7; color: #fff; border-color: #38bdf8; }
     .slider-box { margin-bottom: 20px; }
     .slider-box label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 8px; }
     input[type="range"] { width: 100%; height: 8px; accent-color: #38bdf8; }
@@ -40,7 +45,7 @@
     </div>
 
     <div class="status-badge" :class="{ ligado: state.motorLigado && !state.falhaVfd, falha: state.falhaVfd }">
-      {{ state.falhaVfd ? 'FALHA NO VARIADOR' : state.motorLigado ? 'EM OPERAÇÃO' : 'PARADO' }}
+      {{ state.falhaVfd ? 'FALHA NO VARIADOR' : state.motorLigado ? (state.sentidoAtual ? 'EM OPERAÇÃO (ANTI-HORÁRIO)' : 'EM OPERAÇÃO (HORÁRIO)') : 'PARADO' }}
     </div>
 
     <div class="grid">
@@ -51,6 +56,26 @@
       <div class="metric">
         <span>Corrente</span>
         <strong>{{ Number(state.corrente || 0).toFixed(2) }} A</strong>
+      </div>
+    </div>
+
+    <div class="dir-box">
+      <label>Sentido de Rotação</label>
+      <div class="dir-btns">
+        <button
+          class="btn-dir"
+          :class="{ ativo: !state.sentidoAtual }"
+          @click="enviarComando('cmdHorario', true)"
+        >
+          ↻ Horário (FWD)
+        </button>
+        <button
+          class="btn-dir"
+          :class="{ ativo: state.sentidoAtual }"
+          @click="enviarComando('cmdAntiHorario', true)"
+        >
+          ↺ Anti-horário (REV)
+        </button>
       </div>
     </div>
 
@@ -89,6 +114,7 @@
         const state = ref({
           motorLigado: false,
           falhaVfd: false,
+          sentidoAtual: false,
           freqAtual: 0,
           corrente: 0
         });
